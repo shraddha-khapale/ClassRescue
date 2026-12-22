@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClassRescue — Live Timetable Recovery</title>
+  <meta name="description" content="Fix today's college timetable fast when faculty or rooms become unavailable. Clash-checked changes, clear reasons, and instant student notices." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" role="banner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2.5" y="3.5" width="19" height="17" rx="3" stroke="currentColor" stroke-width="2" />
+            <path d="M2.5 8.5H21.5" stroke="currentColor" stroke-width="2" />
+            <path d="M7.5 13H11.5" stroke="#FFD84D" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M7.5 16.5H16.5" stroke="#FFD84D" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="app-title">ClassRescue</h1>
+          <p class="brand-sub">Today's timetable recovery board</p>
+        </div>
+      </div>
+
+      <nav class="role-switcher" aria-label="Choose role">
+        <button type="button" class="role-btn is-active" data-role="admin" aria-pressed="true">
+          Admin
+          <span class="role-badge" id="admin-pending-badge" hidden>0</span>
+        </button>
+        <button type="button" class="role-btn" data-role="faculty" aria-pressed="false">
+          Faculty
+        </button>
+        <button type="button" class="role-btn" data-role="student" aria-pressed="false">
+          Student
+        </button>
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <!-- ==================== ADMIN VIEW ==================== -->
+      <section id="view-admin" class="view-section" aria-label="Admin view">
+        <section class="board-card" aria-labelledby="board-heading">
+          <div class="board-header">
+            <div class="board-title-group">
+              <h2 id="board-heading" class="board-title">Today's timetable</h2>
+              <span id="board-status-pill" class="status-pill status-ok">All clear</span>
+            </div>
+            <div class="board-actions">
+              <span id="board-preview-tag" class="preview-tag" hidden>Preview — not saved yet</span>
+              <button type="button" id="btn-reset-day" class="btn btn-board-ghost">Reset day</button>
+            </div>
+          </div>
+
+          <div class="table-wrap" role="region" aria-label="Timetable departure board" tabindex="0">
+            <table class="board-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Faculty</th>
+                  <th scope="col">Room</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="admin-timetable-body"></tbody>
+            </table>
+          </div>
+
+          <div id="active-disruptions-bar" class="disruptions-bar" hidden>
+            <span class="disruptions-label">Active disruptions</span>
+            <div id="active-disruptions-list" class="disruptions-chips"></div>
+          </div>
+        </section>
+
+        <div class="admin-grid">
+          <div class="grid-col">
+            <section class="card" aria-labelledby="prompt-heading">
+              <div class="card-head">
+                <h2 id="prompt-heading" class="section-heading">What happened?</h2>
+                <span id="parser-badge" class="parser-badge" hidden></span>
+              </div>
+
+              <label class="field-label" for="admin-message">
+                Describe the teacher or room problem in everyday language
+              </label>
+              <textarea
+                id="admin-message"
+                class="textarea"
+                rows="3"
+                placeholder="e.g. Patil sir is on leave after 11"
+                aria-describedby="admin-helper clarifying-box"
+              ></textarea>
+
+              <div class="sample-chips" aria-label="Quick example messages">
+                <span class="sample-label">Try:</span>
+                <button type="button" class="chip" data-sample="Patil sir is on leave after 11">Patil leave after 11</button>
+                <button type="button" class="chip" data-sample="Lab 2 PCs are down today">Lab 2 down today</button>
+                <button type="button" class="chip" data-sample="Joshi sir is absent today">Joshi absent today</button>
+                <button type="button" class="chip" data-sample="Room 302 is needed for a meeting today">Room 302 meeting</button>
+              </div>
+
+              <div class="form-actions">
+                <button type="button" id="btn-fix" class="btn btn-primary">Fix timetable</button>
+                <span id="admin-helper" class="helper-text">Ctrl+Enter to run · 10 am to 1 pm</span>
+              </div>
+
+              <div id="clarifying-box" class="clarifying-box" role="status" aria-live="polite" hidden>
+                <div class="clarifying-head">
+                  <strong class="clarifying-title">Need one detail</strong>
+                  <button type="button" id="btn-cancel-clarify" class="text-link">Clear</button>
+                </div>
+                <p id="clarifying-text" class="clarifying-text"></p>
+                <p id="clarifying-context" class="clarifying-context" hidden></p>
+              </div>
+
+              <div id="fallback-note" class="fallback-note" role="status" aria-live="polite" hidden></div>
+            </section>
+
+            <section class="card" aria-labelledby="requests-heading">
+              <div class="card-head">
+                <h2 id="requests-heading" class="section-heading">Faculty requests</h2>
+                <span id="requests-count" class="count-pill">0 pending</span>
+              </div>
+              <div id="admin-requests-list" class="requests-list"></div>
+            </section>
+
+            <section class="card card-compact" aria-labelledby="resources-heading">
+              <details class="resource-details">
+                <summary id="resources-heading" class="resource-summary">
+                  <span>Listed free periods &amp; rooms</span>
+                  <span class="resource-hint">No resources are invented</span>
+                </summary>
+                <div id="resource-grid" class="resource-grid"></div>
+              </details>
+            </section>
+          </div>
+
+          <div class="grid-col">
+            <section class="card" aria-labelledby="fix-heading">
+              <div class="card-head">
+                <h2 id="fix-heading" class="section-heading">Suggested fix</h2>
+                <span id="clash-pill" class="clash-pill" hidden></span>
+              </div>
+
+              <div id="fix-empty" class="empty-state">
+                <p class="empty-primary">Describe what went wrong to see a fix.</p>
+                <p class="empty-sub">Changes are previewed here and verified for clashes before saving.</p>
+              </div>
+
+              <div id="fix-content" hidden>
+                <div id="fix-summary" class="fix-summary"></div>
+                <div id="fix-broken-alert" class="alert-box alert-warn" role="alert" hidden></div>
+                <div id="fix-clash-alert" class="alert-box alert-bad" role="alert" hidden></div>
+                <div id="fix-changes-list" class="fix-changes-list"></div>
+
+                <div class="preview-actions">
+                  <button type="button" id="btn-approve" class="btn btn-primary">Approve</button>
+                  <button type="button" id="btn-reject" class="btn btn-danger-outline">Reject</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="notice-heading">
+              <div class="card-head">
+                <div>
+                  <h2 id="notice-heading" class="section-heading">Student notice</h2>
+                  <p id="notice-sub" class="card-sub">Ready to share with students</p>
+                </div>
+                <button type="button" id="btn-copy-notice" class="btn btn-secondary" disabled>Copy</button>
+              </div>
+
+              <div id="notice-empty" class="empty-state empty-compact">
+                <p class="empty-sub">A student notice appears here whenever a timetable change is suggested or approved.</p>
+              </div>
+
+              <pre id="notice-text" class="notice-box" hidden></pre>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== FACULTY VIEW ==================== -->
+      <section id="view-faculty" class="view-section" aria-label="Faculty view" hidden>
+        <div class="role-intro-bar card">
+          <div class="select-group">
+            <label class="field-label" for="faculty-select">Viewing as faculty member</label>
+            <select id="faculty-select" class="select"></select>
+          </div>
+          <div id="faculty-free-info" class="free-info-pill"></div>
+        </div>
+
+        <section class="board-card" aria-labelledby="faculty-board-heading">
+          <div class="board-header">
+            <div class="board-title-group">
+              <h2 id="faculty-board-heading" class="board-title">Your classes today</h2>
+              <span id="faculty-status-pill" class="status-pill status-ok">Updated live</span>
+            </div>
+          </div>
+          <div class="table-wrap" role="region" aria-label="Faculty classes timetable" tabindex="0">
+            <table class="board-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Faculty</th>
+                  <th scope="col">Room</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="faculty-timetable-body"></tbody>
+            </table>
+          </div>
+          <p id="faculty-empty-classes" class="board-empty" hidden>No classes assigned to you today.</p>
+        </section>
+
+        <div class="two-col-grid">
+          <section class="card" aria-labelledby="faculty-report-heading">
+            <h2 id="faculty-report-heading" class="section-heading">Report a disruption</h2>
+            <label class="field-label" for="faculty-message">
+              Let the Admin coordinator know what changed
+            </label>
+            <textarea
+              id="faculty-message"
+              class="textarea"
+              rows="3"
+              placeholder="e.g. I am on leave after 11 today"
+            ></textarea>
+            <div class="form-actions">
+              <button type="button" id="btn-send-request" class="btn btn-primary">Send to Admin</button>
+              <span id="faculty-send-feedback" class="helper-text" role="status" aria-live="polite"></span>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="faculty-history-heading">
+            <h2 id="faculty-history-heading" class="section-heading">Your requests</h2>
+            <div id="faculty-requests-list" class="requests-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ==================== STUDENT VIEW ==================== -->
+      <section id="view-student" class="view-section" aria-label="Student view" hidden>
+        <div class="role-intro-bar card">
+          <div class="select-group">
+            <label class="field-label" for="student-select">Select your class</label>
+            <select id="student-select" class="select">
+              <option value="SY-A">SY-A</option>
+              <option value="SY-B">SY-B</option>
+            </select>
+          </div>
+          <div id="student-update-summary" class="free-info-pill"></div>
+        </div>
+
+        <section class="board-card" aria-labelledby="student-board-heading">
+          <div class="board-header">
+            <div class="board-title-group">
+              <h2 id="student-board-heading" class="board-title">SY-A timetable</h2>
+              <span id="student-status-pill" class="status-pill status-ok">No changes</span>
+            </div>
+          </div>
+          <div class="table-wrap" role="region" aria-label="Student class timetable" tabindex="0">
+            <table class="board-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Faculty</th>
+                  <th scope="col">Room</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="student-timetable-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="student-notices-heading">
+          <div class="card-head">
+            <h2 id="student-notices-heading" class="section-heading">Approved notices</h2>
+            <span class="card-sub">Only approved updates appear here</span>
+          </div>
+          <div id="student-notices-list" class="student-notices-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>ClassRescue · AIgnite 2026 Buildathon · Updates sync across open tabs in this browser via <code>localStorage</code>.</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
