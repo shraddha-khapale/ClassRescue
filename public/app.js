@@ -104,7 +104,7 @@
   }
 
   // ==================== PARSER (GEMINI + KEYWORD FALLBACK) ====================
-  const PARSE_TIMEOUT_MS = 15000;
+  const PARSE_TIMEOUT_MS = 25000;
 
   async function parseWithBackend(message) {
     const controller = new AbortController();
@@ -612,13 +612,13 @@
           )
             ? req.message
             : req.message
-                .replace(/\bI\s+am\b/gi, `${req.faculty} is`)
-                .replace(/\bI'm\b/gi, `${req.faculty} is`)
-                .replace(/\bI\s+will\b/gi, `${req.faculty} will`)
-                .replace(/\bI\s+won't\b/gi, `${req.faculty} won't`)
-                .replace(/\bI\s+can't\b/gi, `${req.faculty} can't`)
-                .replace(/\bmy\b/gi, `${req.faculty}'s`)
-                .replace(/^(?!\b(patil|kulkarni|joshi|deshmukh)\b)/i, `${req.faculty} `);
+              .replace(/\bI\s+am\b/gi, `${req.faculty} is`)
+              .replace(/\bI'm\b/gi, `${req.faculty} is`)
+              .replace(/\bI\s+will\b/gi, `${req.faculty} will`)
+              .replace(/\bI\s+won't\b/gi, `${req.faculty} won't`)
+              .replace(/\bI\s+can't\b/gi, `${req.faculty} can't`)
+              .replace(/\bmy\b/gi, `${req.faculty}'s`)
+              .replace(/^(?!\b(patil|kulkarni|joshi|deshmukh)\b)/i, `${req.faculty} `);
           handleFixSubmit(parseText, req.id);
         });
       });

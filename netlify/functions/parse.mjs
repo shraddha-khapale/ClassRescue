@@ -2,8 +2,8 @@ const TEACHERS = ['Patil', 'Kulkarni', 'Joshi', 'Deshmukh'];
 const ROOMS = ['301', '302', '303', 'Lab 1', 'Lab 2'];
 const MIN_HOUR = 10;
 const MAX_HOUR = 13;
-const GEMINI_MODEL = 'gemini-flash-latest';
-const GEMINI_TIMEOUT_MS = 12000;
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_TIMEOUT_MS = 20000;
 
 export const config = {
   path: '/api/parse',
@@ -151,7 +151,7 @@ function extractResponseText(data) {
   const candidate = data?.candidates?.[0];
   const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
 
-  // Skip reasoning/thought parts emitted by thinking models (e.g. gemini-flash-latest)
+  // Skip reasoning/thought parts emitted by thinking models (e.g. gemini-3.5-flash-lite)
   const textParts = parts
     .filter((p) => p && p.thought !== true && typeof p.text === 'string' && p.text.trim())
     .map((p) => p.text.trim());
