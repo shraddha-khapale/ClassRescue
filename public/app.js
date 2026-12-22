@@ -104,32 +104,54 @@
   }
 
   // ==================== PARSER (GEMINI + KEYWORD FALLBACK) ====================
+  const PARSE_TIMEOUT_MS = 15000;
+
   async function parseWithBackend(message) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PARSE_TIMEOUT_MS);
     try {
       const res = await fetch('/api/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message }),
+        signal: controller.signal,
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const data = isJson ? await res.json() : null;
+
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const errMsg = data?.error || `HTTP ${res.status}`;
+        throw new Error(`HTTP ${res.status}: ${errMsg}`);
       }
 
-      const data = await res.json();
-      if (data && data.fallback) {
+      if (!data || typeof data !== 'object') {
+        throw new Error('Non-JSON response from /api/parse');
+      }
+
+      if (data.fallback) {
         throw new Error(data.error || 'Fallback requested');
       }
 
       const validated = Engine.validateParsedResult(data);
       return { ...validated, source: 'gemini', fallbackNote: '' };
-    } catch {
+    } catch (err) {
+      const isTimeout = err?.name === 'AbortError';
+      const detail = isTimeout
+        ? `timed out after ${PARSE_TIMEOUT_MS / 1000}s`
+        : err?.message || 'unknown error';
+      console.warn(`[ClassRescue] /api/parse failed (${detail}); using keyword parser.`);
       const fallback = Engine.keywordParse(message);
       return {
         ...fallback,
         source: 'keyword',
-        fallbackNote: 'AI parser unavailable — using keyword parser.',
+        fallbackNote: isTimeout
+          ? 'AI parser timed out — using keyword parser.'
+          : 'AI parser unavailable — using keyword parser.',
       };
+    } finally {
+      clearTimeout(timer);
     }
   }
 
